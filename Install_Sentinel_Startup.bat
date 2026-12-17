@@ -59,7 +59,7 @@ reg add "HKLM\SOFTWARE\Python\PythonCore\3.11" /ve /t REG_SZ /d "Python 3.11 (64
 reg add "HKLM\SOFTWARE\Python\PythonCore\3.11" /v "SysArchitecture" /t REG_SZ /d "64bit" /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Python\PythonCore\3.11" /v "SysVersion" /t REG_SZ /d "3.11" /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Python\PythonCore\3.11" /v "Version" /t REG_SZ /d "3.11.9" /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Python\PythonCore\3.11\InstallPath" /ve /t REG_SZ /d "%PYTHON_DIR%\" /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Python\PythonCore\3.11\InstallPath" /ve /t REG_SZ /d "%PYTHON_DIR%\\" /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Python\PythonCore\3.11\InstallPath" /v "ExecutablePath" /t REG_SZ /d "%PYTHON_DIR%\python.exe" /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Python\PythonCore\3.11\InstallPath" /v "WindowedExecutablePath" /t REG_SZ /d "%PYTHON_DIR%\pythonw.exe" /f >nul 2>&1
 echo       [+] PythonCore HKLM registered.
