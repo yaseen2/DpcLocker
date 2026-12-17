@@ -34,30 +34,35 @@ Write-Host " $C_HDR[#] DPCLOCKER :: ENTERPRISE BROWSER, DNS & CONTENT LOCKDOWN E
 Write-Host "$C_HDR===============================================================================$R`n"
 
 # ------------------------------------------------------------------------------
-# 1. APPLY CLEANBROWSING ADULT FILTER DNS (IPv4 + IPv6) ON ACTIVE ADAPTERS
+# 1. APPLY CLEANBROWSING ADULT FILTER DNS (IPv4 + CONDITIONAL IPv6)
 # ------------------------------------------------------------------------------
 # CleanBrowsing Adult Filter:
-#   IPv4: 185.228.168.10, 185.228.169.11
-#   IPv6: 2a0d:2a00:1::1, 2a0d:2a00:2::1
+#   IPv4: 185.228.168.10, 185.228.169.10 (Official Adult Filter primary + secondary)
+#   IPv6: 2a0d:2a00:1::1, 2a0d:2a00:2::1 (Applied ONLY if adapter has a ::/0 IPv6 route;
+#         cleared to DHCP on IPv4-only networks to eliminate 6-7s DNS timeouts on good sites!)
 #   - Forces Google SafeSearch (216.239.38.120)
 #   - Blocks adult domains (pornhub/xvideos/xhamster -> NXDOMAIN)
 #   - Preserves standard YouTube (no forced Restricted Mode)
-#   - Fixes Cloudflare 1.1.1.3 false blocks on study sites (cssprep.com.pk, cssprepforum.com)
-Write-Host "$C_SEC[1/7] Configuring CleanBrowsing Adult Filter DNS (IPv4 + IPv6)...$R"
+#   - Preserves study & news sites (cssprep.com.pk, cssprepforum.com, developer.mozilla.org, etc.)
+Write-Host "$C_SEC[1/7] Configuring CleanBrowsing Adult Filter DNS (IPv4 + Conditional IPv6)...$R"
 try {
     $adapters = Get-NetAdapter | Where-Object {
         $_.Status -eq "Up" -or $_.Name -match '^(Wi-Fi|Ethernet)$'
     }
     foreach ($adapter in $adapters) {
         try {
-            Set-DnsClientServerAddress -InterfaceAlias $adapter.Name -ServerAddresses ("185.228.168.10", "185.228.169.11") -ErrorAction SilentlyContinue
-            Set-DnsClientServerAddress -InterfaceAlias $adapter.Name -ServerAddresses ("2a0d:2a00:1::1", "2a0d:2a00:2::1") -ErrorAction SilentlyContinue
-            # Apply both families cleanly using netsh fallback for reliable IPv4 + IPv6 persistence
             netsh interface ipv4 set dns name="$($adapter.Name)" static 185.228.168.10 primary validate=no | Out-Null
-            netsh interface ipv4 add dns name="$($adapter.Name)" 185.228.169.11 index=2 validate=no | Out-Null
-            netsh interface ipv6 set dns name="$($adapter.Name)" static 2a0d:2a00:1::1 primary validate=no | Out-Null
-            netsh interface ipv6 add dns name="$($adapter.Name)" 2a0d:2a00:2::1 index=2 validate=no | Out-Null
-            Write-Host "  $C_OK[+] Locked IPv4 (185.228.168.10 / 185.228.169.11) & IPv6 (2a0d:2a00:1::1) on: $($adapter.Name)$R"
+            netsh interface ipv4 add dns name="$($adapter.Name)" 185.228.169.10 index=2 validate=no | Out-Null
+
+            $hasIpv6Route = [bool](Get-NetRoute -InterfaceAlias $adapter.Name -AddressFamily IPv6 -DestinationPrefix "::/0" -ErrorAction SilentlyContinue)
+            if ($hasIpv6Route) {
+                netsh interface ipv6 set dns name="$($adapter.Name)" static 2a0d:2a00:1::1 primary validate=no | Out-Null
+                netsh interface ipv6 add dns name="$($adapter.Name)" 2a0d:2a00:2::1 index=2 validate=no | Out-Null
+                Write-Host "  $C_OK[+] Locked IPv4 (185.228.168.10 / 185.228.169.10) & IPv6 (2a0d:2a00:1::1) on: $($adapter.Name)$R"
+            } else {
+                netsh interface ipv6 set dns name="$($adapter.Name)" dhcp | Out-Null
+                Write-Host "  $C_OK[+] Locked IPv4 (185.228.168.10 / 185.228.169.10) & cleared dead IPv6 DNS (IPv4-only network) on: $($adapter.Name)$R"
+            }
         } catch {
             Write-Host "  $C_WARN[!] Adapter $($adapter.Name) notice: $($_.Exception.Message)$R"
         }
@@ -73,7 +78,7 @@ Write-Host "`n$C_SEC[2/7] Updating Windows Hosts File (SafeSearch, Proxies & Bro
 $hostsPath = "$env:SystemRoot\System32\drivers\etc\hosts"
 
 $hostsEntries = @(
-    # Strict SafeSearch VIPs for Global & Regional Search Engines
+    # Strict SafeSearch VIPs for Global & Regional Google Search (Single Allowed Search Engine)
     "216.239.38.120 www.google.com",
     "216.239.38.120 google.com",
     "216.239.38.120 forcesafesearch.google.com",
@@ -83,8 +88,195 @@ $hostsEntries = @(
     "216.239.38.120 google.com.pk",
     "216.239.38.120 www.google.co.uk",
     "216.239.38.120 google.co.uk",
-    "204.79.197.220 www.bing.com",
-    "204.79.197.220 strict.bing.com",
+
+    # Block Yahoo & Bing Completely (Closes Unfiltered Search / Image / Video Link Bypasses)
+    "0.0.0.0 yahoo.com",
+    "0.0.0.0 www.yahoo.com",
+    "0.0.0.0 search.yahoo.com",
+    "0.0.0.0 images.search.yahoo.com",
+    "0.0.0.0 video.search.yahoo.com",
+    "0.0.0.0 r.search.yahoo.com",
+    "0.0.0.0 uk.search.yahoo.com",
+    "0.0.0.0 in.search.yahoo.com",
+    "0.0.0.0 pk.search.yahoo.com",
+    "0.0.0.0 ca.search.yahoo.com",
+    "0.0.0.0 au.search.yahoo.com",
+    "0.0.0.0 fr.search.yahoo.com",
+    "0.0.0.0 de.search.yahoo.com",
+    "0.0.0.0 es.search.yahoo.com",
+    "0.0.0.0 sg.search.yahoo.com",
+    "0.0.0.0 ph.search.yahoo.com",
+    "0.0.0.0 id.search.yahoo.com",
+    "0.0.0.0 malaysia.search.yahoo.com",
+    "0.0.0.0 bing.com",
+    "0.0.0.0 www.bing.com",
+    "0.0.0.0 cn.bing.com",
+    "0.0.0.0 m.bing.com",
+    "0.0.0.0 strict.bing.com",
+    "0.0.0.0 aol.com",
+    "0.0.0.0 www.aol.com",
+    "0.0.0.0 search.aol.com",
+    "0.0.0.0 ask.com",
+    "0.0.0.0 www.ask.com",
+    "0.0.0.0 ecosia.org",
+    "0.0.0.0 www.ecosia.org",
+    "0.0.0.0 dogpile.com",
+    "0.0.0.0 www.dogpile.com",
+    "0.0.0.0 gibiru.com",
+    "0.0.0.0 www.gibiru.com",
+    "0.0.0.0 metager.org",
+    "0.0.0.0 www.metager.org",
+    "0.0.0.0 lycos.com",
+    "0.0.0.0 search.lycos.com",
+    "0.0.0.0 excite.com",
+    "0.0.0.0 webcrawler.com",
+    "0.0.0.0 baidu.com",
+    "0.0.0.0 www.baidu.com",
+    "0.0.0.0 sogou.com",
+    "0.0.0.0 www.sogou.com",
+    "0.0.0.0 search.naver.com",
+    "0.0.0.0 kagi.com",
+    "0.0.0.0 searx.be",
+    "0.0.0.0 searx.space",
+    "0.0.0.0 searxng.site",
+
+    # Online / All-in-One Video Downloader Websites (= Server-Side Video Proxies!)
+    "0.0.0.0 cobalt.tools",
+    "0.0.0.0 www.cobalt.tools",
+    "0.0.0.0 savefrom.net",
+    "0.0.0.0 en.savefrom.net",
+    "0.0.0.0 en1.savefrom.net",
+    "0.0.0.0 sfrom.net",
+    "0.0.0.0 ssyoutube.com",
+    "0.0.0.0 www.ssyoutube.com",
+    "0.0.0.0 ssyoutube.online",
+    "0.0.0.0 9xbuddy.org",
+    "0.0.0.0 9xbuddy.com",
+    "0.0.0.0 9xbuddy.in",
+    "0.0.0.0 9xbuddy.xyz",
+    "0.0.0.0 tubeoffline.com",
+    "0.0.0.0 www.tubeoffline.com",
+    "0.0.0.0 pastedownload.com",
+    "0.0.0.0 www.pastedownload.com",
+    "0.0.0.0 savethevideo.com",
+    "0.0.0.0 www.savethevideo.com",
+    "0.0.0.0 savethevideo.net",
+    "0.0.0.0 keepvid.pro",
+    "0.0.0.0 keepvid.ch",
+    "0.0.0.0 keepvid.works",
+    "0.0.0.0 keepvid.to",
+    "0.0.0.0 keepvid.site",
+    "0.0.0.0 clipconverter.cc",
+    "0.0.0.0 www.clipconverter.cc",
+    "0.0.0.0 fetchfile.net",
+    "0.0.0.0 en.fetchfile.net",
+    "0.0.0.0 distillvideo.com",
+    "0.0.0.0 www.distillvideo.com",
+    "0.0.0.0 allinonedownloader.com",
+    "0.0.0.0 www.allinonedownloader.com",
+    "0.0.0.0 allinonedownloader.in",
+    "0.0.0.0 oneforalldownloader.com",
+    "0.0.0.0 www.oneforalldownloader.com",
+    "0.0.0.0 download4.cc",
+    "0.0.0.0 www.download4.cc",
+    "0.0.0.0 onlinevideoconverter.pro",
+    "0.0.0.0 onlinevideoconverter.com",
+    "0.0.0.0 loader.to",
+    "0.0.0.0 en.loader.to",
+    "0.0.0.0 ddownr.com",
+    "0.0.0.0 tubeninja.net",
+    "0.0.0.0 www.tubeninja.net",
+    "0.0.0.0 offliberty.com",
+    "0.0.0.0 catchvideo.net",
+    "0.0.0.0 qdownloader.cc",
+    "0.0.0.0 qdownloader.io",
+    "0.0.0.0 givefastlink.com",
+    "0.0.0.0 videofk.com",
+    "0.0.0.0 www.videofk.com",
+    "0.0.0.0 downvideo.net",
+    "0.0.0.0 viddownloader.com",
+    "0.0.0.0 videodownloaderpro.net",
+    "0.0.0.0 allvideodownloader.cc",
+    "0.0.0.0 freevideodownloader.net",
+    "0.0.0.0 vidsave.net",
+    "0.0.0.0 savetube.me",
+    "0.0.0.0 savetube.io",
+    "0.0.0.0 getvideo.org",
+    "0.0.0.0 deturl.com",
+    "0.0.0.0 clipzag.com",
+    "0.0.0.0 dirpy.com",
+    "0.0.0.0 dreambuster.com",
+    "0.0.0.0 y2mate.com",
+    "0.0.0.0 www.y2mate.com",
+    "0.0.0.0 y2mate.is",
+    "0.0.0.0 y2mate.nu",
+    "0.0.0.0 y2mate.lol",
+    "0.0.0.0 y2meta.com",
+    "0.0.0.0 y2meta.app",
+    "0.0.0.0 yt1s.com",
+    "0.0.0.0 yt1s.ltd",
+    "0.0.0.0 yt1s.de",
+    "0.0.0.0 10downloader.com",
+    "0.0.0.0 fdownloader.net",
+    "0.0.0.0 x2download.app",
+    "0.0.0.0 x2download.com",
+    "0.0.0.0 snapsave.app",
+    "0.0.0.0 snapsave.io",
+    "0.0.0.0 snapinsta.app",
+    "0.0.0.0 ssstik.io",
+    "0.0.0.0 vidinsta.app",
+    "0.0.0.0 rapidsave.com",
+    "0.0.0.0 redv.co",
+    "0.0.0.0 getfvid.com",
+    "0.0.0.0 bitdownloader.io",
+    "0.0.0.0 converto.io",
+    "0.0.0.0 flvto.biz",
+    "0.0.0.0 2conv.com",
+    "0.0.0.0 ytmp3.cc",
+    "0.0.0.0 ytmp3.nu",
+    "0.0.0.0 tomp3.cc",
+    "0.0.0.0 notube.lol",
+    "0.0.0.0 notube.net",
+    "0.0.0.0 genyoutube.net",
+    "0.0.0.0 genyoutube.online",
+    "0.0.0.0 pwnyoutube.com",
+    "0.0.0.0 addyoutube.com",
+    "0.0.0.0 mp3juices.cc",
+    "0.0.0.0 locoloader.com",
+    "0.0.0.0 www.locoloader.com",
+    "0.0.0.0 steptodown.com",
+    "0.0.0.0 fastfrom.com",
+    "0.0.0.0 videograbber.net",
+    "0.0.0.0 tubegrabber.com",
+    "0.0.0.0 saveporn.net",
+    "0.0.0.0 pornhubdownloader.io",
+    "0.0.0.0 xvideosdownloader.net",
+    "0.0.0.0 fdown.net",
+    "0.0.0.0 snaptik.app",
+    "0.0.0.0 tikmate.online",
+    "0.0.0.0 twittervideodownloader.com",
+    "0.0.0.0 ssstwitter.com",
+    "0.0.0.0 redditsave.com",
+    "0.0.0.0 twitsave.com",
+    "0.0.0.0 keepdownloading.com",
+    "0.0.0.0 video-saver.net",
+    "0.0.0.0 downloadvideo.io",
+    "0.0.0.0 instavideosave.net",
+    "0.0.0.0 savenow.to",
+    "0.0.0.0 cnvmp3.com",
+    "0.0.0.0 ezmp3.cc",
+    "0.0.0.0 youdownload.net",
+    "0.0.0.0 savevid.net",
+    "0.0.0.0 getloady.com",
+    "0.0.0.0 saveas.co",
+    "0.0.0.0 vdownloader.com",
+    "0.0.0.0 video-downloader-online.com",
+    "0.0.0.0 online-video-downloader.com",
+    "0.0.0.0 free-video-downloader.com",
+    "0.0.0.0 downloader.tube",
+    "0.0.0.0 videodownloader.tube",
+    "0.0.0.0 hdvideodownloader.com",
+    "0.0.0.0 anyvideodownloader.com",
 
     # Unauthorized Alternative Browser Download & Update Domains
     "0.0.0.0 brave.com",
@@ -378,9 +570,9 @@ $hostsEntries = @(
 try {
     if (Test-Path $hostsPath) {
         $existingContent = [System.IO.File]::ReadAllText($hostsPath)
-        # Fix legacy Bing IP if mistakenly mapped to Google SafeSearch VIP
-        $existingContent = $existingContent -replace '216\.239\.38\.120\s+www\.bing\.com', '204.79.197.220 www.bing.com'
-        $existingContent = $existingContent -replace '216\.239\.38\.120\s+strict\.bing\.com', '204.79.197.220 strict.bing.com'
+        # Replace legacy Bing SafeSearch VIP entries with 0.0.0.0 block (Google SafeSearch is single search engine)
+        $existingContent = $existingContent -replace '(?:216\.239\.38\.120|204\.79\.197\.220)\s+www\.bing\.com', '0.0.0.0 www.bing.com'
+        $existingContent = $existingContent -replace '(?:216\.239\.38\.120|204\.79\.197\.220)\s+strict\.bing\.com', '0.0.0.0 strict.bing.com'
         $existingLines = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         foreach ($line in ($existingContent -split "`r?`n")) {
             $t = $line.Trim()
@@ -425,6 +617,9 @@ $blockedDomains = @(
     "firefox.com", "vivaldi.com",
     "torproject.org", "waterfox.net", "librewolf.net", "arc.net",
     "thorium.rocks", "zen-browser.app", "floorp.app", "mullvad.net",
+    "yahoo.com", "bing.com", "aol.com", "ask.com", "ecosia.org", "dogpile.com",
+    "gibiru.com", "metager.org", "lycos.com", "excite.com", "webcrawler.com",
+    "baidu.com", "sogou.com", "search.naver.com", "kagi.com", "searx.be", "searx.space", "searxng.site",
     "duckduckgo.com", "startpage.com", "qwant.com", "yandex.com",
     "yandex.ru", "presearch.com", "mojeek.com", "swisscows.com",
 
@@ -503,6 +698,9 @@ foreach ($b in $browserConfigs) {
             if ($b.IsEdge) {
                 Set-ItemProperty -Path $rootKey -Name "ForceBingSafeSearch" -Value 2 -Type DWord -Force -ErrorAction SilentlyContinue
                 Set-ItemProperty -Path $rootKey -Name "SmartScreenEnabled" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $rootKey -Name "HubsSidebarEnabled" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $rootKey -Name "SearchbarAllowed" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $rootKey -Name "EdgeShoppingAssistantEnabled" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
             }
             if ($b.IsBrave) {
                 Set-ItemProperty -Path $rootKey -Name "TorDisabled" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue

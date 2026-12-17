@@ -49,7 +49,7 @@ ENFORCER_MUTEX_NAME = "Global\\DpcLockerSystemEnforcerMutex_v2"
 IFEO_ROOT = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options"
 IFEO_STUB = r"C:\Windows\System32\systray.exe"
 CLEANBROWSING_DOH = "https://doh.cleanbrowsing.org/doh/adult-filter/"
-CLEANBROWSING_IPV4 = ("185.228.168.10", "185.228.169.11")
+CLEANBROWSING_IPV4 = ("185.228.168.10", "185.228.169.10")
 CLEANBROWSING_IPV6 = ("2a0d:2a00:1::1", "2a0d:2a00:2::1")
 GOOGLE_SAFESEARCH_URL = "https://www.google.com/search?q={searchTerms}&safe=active&ssui=on"
 EXT_SETTINGS_JSON = '{"*":{"blocked_permissions":["proxy","vpnProvider"]}}'
@@ -531,6 +531,9 @@ def self_heal_ifeo_and_browser_policies():
                 winreg.SetValueEx(k, "ExtensionSettings", 0, winreg.REG_SZ, EXT_SETTINGS_JSON)
                 if is_edge:
                     winreg.SetValueEx(k, "ForceBingSafeSearch", 0, winreg.REG_DWORD, 2)
+                    winreg.SetValueEx(k, "HubsSidebarEnabled", 0, winreg.REG_DWORD, 0)
+                    winreg.SetValueEx(k, "SearchbarAllowed", 0, winreg.REG_DWORD, 0)
+                    winreg.SetValueEx(k, "EdgeShoppingAssistantEnabled", 0, winreg.REG_DWORD, 0)
                 if is_brave:
                     winreg.SetValueEx(k, "TorDisabled", 0, winreg.REG_DWORD, 1)
                     winreg.SetValueEx(k, "BraveVPNDisabled", 0, winreg.REG_DWORD, 1)
@@ -539,8 +542,32 @@ def self_heal_ifeo_and_browser_policies():
             pass
 
 
+def _has_ipv6_default_route():
+    """Returns True only if Windows currently has an active IPv6 default route (::/0)."""
+    try:
+        out = subprocess.run(
+            ["netsh", "interface", "ipv6", "show", "route"],
+            capture_output=True,
+            text=True,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        if out.returncode == 0 and out.stdout:
+            for line in out.stdout.splitlines():
+                if "::/0" in line:
+                    return True
+    except Exception:
+        pass
+    return False
+
+
 def self_heal_dns():
-    """Ensures Wi-Fi & Ethernet IPv4 + IPv6 DNS stay locked to CleanBrowsing Adult Filter."""
+    """
+    Ensures Wi-Fi & Ethernet IPv4 DNS stays locked to CleanBrowsing Adult Filter
+    (185.228.168.10 / 185.228.169.10).
+    Locks IPv6 DNS ONLY when an active IPv6 default route (::/0) exists; otherwise
+    clears static IPv6 DNS so IPv4-only networks never suffer 6-7s DNS timeouts.
+    """
+    has_ipv6 = _has_ipv6_default_route()
     for iface in ("Wi-Fi", "Ethernet"):
         try:
             out = subprocess.run(
@@ -549,7 +576,10 @@ def self_heal_dns():
                 text=True,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
-            if out.returncode == 0 and CLEANBROWSING_IPV4[0] not in (out.stdout or ""):
+            if out.returncode == 0 and (
+                CLEANBROWSING_IPV4[0] not in (out.stdout or "")
+                or CLEANBROWSING_IPV4[1] not in (out.stdout or "")
+            ):
                 subprocess.run(
                     ["netsh", "interface", "ipv4", "set", "dns", f"name={iface}", "static", CLEANBROWSING_IPV4[0], "primary", "validate=no"],
                     capture_output=True,
@@ -566,17 +596,26 @@ def self_heal_dns():
                 text=True,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
-            if out6.returncode == 0 and CLEANBROWSING_IPV6[0] not in (out6.stdout or ""):
-                subprocess.run(
-                    ["netsh", "interface", "ipv6", "set", "dns", f"name={iface}", "static", CLEANBROWSING_IPV6[0], "primary", "validate=no"],
-                    capture_output=True,
-                    creationflags=subprocess.CREATE_NO_WINDOW,
-                )
-                subprocess.run(
-                    ["netsh", "interface", "ipv6", "add", "dns", f"name={iface}", CLEANBROWSING_IPV6[1], "index=2", "validate=no"],
-                    capture_output=True,
-                    creationflags=subprocess.CREATE_NO_WINDOW,
-                )
+            if out6.returncode == 0:
+                if has_ipv6:
+                    if CLEANBROWSING_IPV6[0] not in (out6.stdout or ""):
+                        subprocess.run(
+                            ["netsh", "interface", "ipv6", "set", "dns", f"name={iface}", "static", CLEANBROWSING_IPV6[0], "primary", "validate=no"],
+                            capture_output=True,
+                            creationflags=subprocess.CREATE_NO_WINDOW,
+                        )
+                        subprocess.run(
+                            ["netsh", "interface", "ipv6", "add", "dns", f"name={iface}", CLEANBROWSING_IPV6[1], "index=2", "validate=no"],
+                            capture_output=True,
+                            creationflags=subprocess.CREATE_NO_WINDOW,
+                        )
+                else:
+                    if CLEANBROWSING_IPV6[0] in (out6.stdout or "") or "Statically Configured" in (out6.stdout or ""):
+                        subprocess.run(
+                            ["netsh", "interface", "ipv6", "set", "dns", f"name={iface}", "dhcp"],
+                            capture_output=True,
+                            creationflags=subprocess.CREATE_NO_WINDOW,
+                        )
         except Exception:
             pass
 

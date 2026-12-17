@@ -1,100 +1,136 @@
 # ==============================================================================
-# DPCLOCKER :: ENFORCE ADULT WILDCARD URLBLOCKLIST IN EDGE & CHROME
+# DPCLOCKER :: ENFORCE VALID CHROMIUM URLBLOCKLIST IN EDGE, CHROME & BRAVE v3
 # ==============================================================================
-# Injects major adult wildcard patterns (*xhamster*, *pornhub*, *xvideos*, etc.)
-# into HKLM\SOFTWARE\Policies\Microsoft\Edge\URLBlocklist and
-# HKLM\SOFTWARE\Policies\Google\Chrome\URLBlocklist.
-# Also configures Edge Strict SafeSearch and Anti-Bypass policies.
+# Injects 100% valid Chromium Enterprise URLBlocklist host & path rules
+# (NO invalid *domain* or *.tld wildcards that Chromium silently ignores!).
+# Covers:
+#   - Adult Tube, Cam, Studio, Creator, Hentai & JAV Domains (+ common mirrors)
+#   - Unfiltered Alternative Search Engines (Yahoo, Bing, AOL, Ask, Ecosia, etc.)
+#   - Online / All-in-One Video Downloader Websites (Server-Side Video Proxies)
+#   - Unauthorized Browsers, Music Streaming & Torrent Indexers
+# Also synchronizes CleanBrowsing Adult DoH, SafeSearch, Proxy/VPN Extension
+# blocking, and Edge Sidebar / Searchbar lockdown.
 # ==============================================================================
 
 $AdultPatterns = @(
-    # Major Tube & Video Hubs
-    "*xhamster*", "*xhopen*", "*xhlink*", "*pornhub*", "*xvideos*", "*xnxx*",
-    "*redtube*", "*youporn*", "*spankbang*", "*tube8*", "*beeg.com*", "*tnaflix*",
-    "*drtuber*", "*eporner*", "*hqporner*", "*thumbzilla*", "*porn555*", "*porn300*",
-    "*pornbox*", "*porntube*", "*porndoe*", "*pornmd*", "*fuq.com*", "*nudevista*",
-    "*tubegalore*", "*sublimeporno*", "*xcafe*", "*ixxx.com*", "*txxx.com*", "*pornhat*",
-    "*vxxx.com*", "*xbabe.com*", "*freeomovie*", "*faphouse*", "*daftsex*", "*heavy-r*",
-    "*motherless.com*", "*erome.com*", "*pornpics.com*", "*imagefap.com*",
+    # Major Tube & Video Hubs (+ common mirror domains; bare host covers *.domain automatically)
+    "xhamster.com", "xhamster.desi", "xhamster.one", "xhamster2.com", "xhamster19.com", "xhamster42.com", "xhamsterlive.com",
+    "xhopen.com", "xhlink.com",
+    "pornhub.com", "pornhub.org", "pornhubpremium.com", "pornhubselect.com",
+    "xvideos.com", "xvideos2.com", "xvideos3.com", "xvideos.es", "xvideos-cdn.com",
+    "xnxx.com", "xnxx2.com", "xnxx3.com", "xnxx.tv", "xnxx.health",
+    "redtube.com", "youporn.com", "spankbang.com", "spankbang.party", "tube8.com",
+    "beeg.com", "tnaflix.com", "drtuber.com", "eporner.com", "hqporner.com",
+    "thumbzilla.com", "porn555.com", "porn300.com", "pornbox.com", "porntube.com",
+    "porndoe.com", "pornmd.com", "fuq.com", "nudevista.com", "tubegalore.com",
+    "sublimeporno.com", "xcafe.com", "ixxx.com", "txxx.com", "pornhat.com",
+    "vxxx.com", "xbabe.com", "freeomovie.to", "freeomovie.info", "faphouse.com",
+    "daftsex.com", "daftsex.hd", "heavy-r.com", "motherless.com", "erome.com",
+    "pornpics.com", "imagefap.com", "sxyprn.com", "sxyprn.net", "redgifs.com",
+    "porntrex.com", "yespornplease.sexy", "vporn.com", "sunporno.com", "nuvid.com",
+    "gotporn.com", "4tube.com", "pornerbros.com", "hclips.com", "upornia.com",
 
     # Premium Studios & Paysites
-    "*brazzers*", "*naughtyamerica*", "*realitykings*", "*bangbros*", "*evilangel*",
-    "*digitalplayground*", "*mofos.com*", "*twistys*", "*kink.com*", "*adulttime*",
-    "*sweetheartvideo*", "*babes.com*", "*puremature*",
+    "brazzers.com", "naughtyamerica.com", "realitykings.com", "bangbros.com",
+    "evilangel.com", "digitalplayground.com", "mofos.com", "twistys.com",
+    "kink.com", "adulttime.com", "sweetheartvideo.com", "babes.com", "puremature.com",
 
     # Live Cam & Adult Chat Networks
-    "*chaturbate*", "*stripchat*", "*camsoda*", "*bongacams*", "*livejasmin*",
-    "*cam4.com*", "*myfreecams*", "*flirt4free*", "*camwhores*", "*imlive*",
-    "*streamate*", "*adultfriendfinder*", "*cams.com*",
+    "chaturbate.com", "stripchat.com", "camsoda.com", "bongacams.com",
+    "livejasmin.com", "cam4.com", "myfreecams.com", "flirt4free.com",
+    "camwhores.tv", "camwhores.video", "imlive.com", "streamate.com",
+    "adultfriendfinder.com", "cams.com",
 
     # Creator & Paywall Adult Platforms
-    "*onlyfans.com*", "*fansly.com*", "*loyalfans.com*", "*manyvids.com*",
-    "*clips4sale*", "*modelhub.com*",
+    "onlyfans.com", "fansly.com", "loyalfans.com", "manyvids.com",
+    "clips4sale.com", "modelhub.com",
 
     # Hentai & Anime Adult Platforms
-    "*nhentai*", "*hentaihaven*", "*hanime.tv*", "*e-hentai.org*", "*hitomi.la*",
-    "*tsumino.com*", "*fakku.net*", "*luscious.net*", "*hentai2read*",
-    "*rule34.xxx*", "*rule34.paheal*", "*gelbooru.com*", "*tbib.org*",
+    "nhentai.net", "nhentai.to", "hentaihaven.xxx", "hanime.tv", "e-hentai.org",
+    "hitomi.la", "tsumino.com", "fakku.net", "luscious.net", "hentai2read.com",
+    "rule34.xxx", "rule34.paheal.net", "gelbooru.com", "tbib.org",
 
     # Asian / JAV Networks
-    "*javlibrary*", "*javbus*", "*jable.tv*", "*missav*", "*7mmtv*",
-    "*avgle*", "*javhd*", "*supjav*", "*netflav*", "*onejav*",
-
-    # Adult TLDs
-    "*.xxx", "*.porn", "*.adult", "*.sex"
+    "javlibrary.com", "javbus.com", "jable.tv", "missav.com", "missav.ws",
+    "missav.ai", "7mmtv.sx", "7mmtv.tv", "avgle.com", "javhd.com",
+    "supjav.com", "netflav.com", "onejav.com"
 )
 
 $MusicAndVpnPatterns = @(
     # Online VPN App
-    "*onlinevpn.app*", "onlinevpn.app",
+    "onlinevpn.app",
 
     # Music Streaming & Audio Platforms (Preserving standard YouTube)
-    "music.youtube.com", "*music.youtube.com*",
-    "spotify.com", "*spotify.com*", "open.spotify.com", "*open.spotify.com*",
-    "soundcloud.com", "*soundcloud.com*",
-    "music.apple.com", "*music.apple.com*",
-    "music.amazon.com", "*music.amazon.*",
-    "deezer.com", "*deezer.com*",
-    "tidal.com", "*tidal.com*",
-    "pandora.com", "*pandora.com*",
-    "gaana.com", "*gaana.com*",
-    "jiosaavn.com", "*jiosaavn.com*", "saavn.com", "*saavn.com*",
-    "wynk.in", "*wynk.in*",
-    "hungama.com", "*hungama.com*",
-    "bandcamp.com", "*bandcamp.com*",
-    "audiomack.com", "*audiomack.com*",
-    "qobuz.com", "*qobuz.com*",
-    "napster.com", "*napster.com*",
-    "tunein.com", "*tunein.com*",
-    "iheart.com", "*iheart.com*",
-    "last.fm", "*last.fm*",
-    "mixcloud.com", "*mixcloud.com*"
+    "music.youtube.com", "spotify.com", "open.spotify.com", "play.spotify.com",
+    "soundcloud.com", "music.apple.com", "music.amazon.com", "music.amazon.co.uk",
+    "music.amazon.in", "deezer.com", "tidal.com", "listen.tidal.com", "pandora.com",
+    "gaana.com", "jiosaavn.com", "saavn.com", "wynk.in", "hungama.com",
+    "bandcamp.com", "audiomack.com", "qobuz.com", "napster.com", "tunein.com",
+    "iheart.com", "last.fm", "mixcloud.com"
 )
 
 $TorrentAndPiracyPatterns = @(
-    # The Pirate Bay & Torrent Indexers
-    "thepiratebay.org", "*thepiratebay*", "*thepiratebay.org*", "*piratebay*",
-    "thepiratesproxy.org", "*thepiratesproxy*", "*thepiratesproxy.org*",
-    "pirateproxy.*", "*pirateproxy*", "*piratesproxy*",
-    "tpb.party", "*tpb.party*",
-    "1337x.to", "*1337x.*",
-    "yts.mx", "*yts.*",
-    "torrentgalaxy.to", "*torrentgalaxy*",
-    "limetorrents.*", "*limetorrents*",
-    "nyaa.si", "*nyaa.si*",
-    "eztv.re", "magnetdl.com"
+    "thepiratebay.org", "thepiratesproxy.org", "tpb.party", "pirateproxy.live",
+    "1337x.to", "1337x.st", "yts.mx", "yts.lt", "yts.am",
+    "torrentgalaxy.to", "torrentgalaxy.mx", "limetorrents.lol", "limetorrents.cc",
+    "nyaa.si", "eztv.re", "magnetdl.com"
 )
 
 $UnauthorizedBrowserPatterns = @(
+    # Keep developer.mozilla.org accessible by blocking only specific mozilla download/main subdomains
     "brave.com", "bravesoftware.com", "search.brave.com",
     "opera.com", "www.mozilla.org", "download.mozilla.org", "ftp.mozilla.org", "releases.mozilla.org",
     "firefox.com", "vivaldi.com", "torproject.org",
     "waterfox.net", "librewolf.net", "arc.net", "thorium.rocks",
-    "zen-browser.app", "floorp.app", "mullvad.net",
-    "duckduckgo.com", "startpage.com", "qwant.com", "yandex.com", "yandex.ru"
+    "zen-browser.app", "floorp.app", "mullvad.net"
 )
 
-$AllPatternsToBlock = $AdultPatterns + $MusicAndVpnPatterns + $TorrentAndPiracyPatterns + $UnauthorizedBrowserPatterns
+$UnfilteredSearchPatterns = @(
+    # Google SafeSearch is the single allowed search engine
+    "yahoo.com", "bing.com", "aol.com", "ask.com", "ecosia.org", "dogpile.com",
+    "gibiru.com", "metager.org", "lycos.com", "excite.com", "webcrawler.com",
+    "baidu.com", "sogou.com", "search.naver.com", "kagi.com",
+    "searx.be", "searx.space", "searxng.site",
+    "duckduckgo.com", "startpage.com", "qwant.com", "yandex.com", "yandex.ru",
+    "presearch.com", "mojeek.com", "swisscows.com"
+)
+
+$OnlineVideoDownloaderPatterns = @(
+    # Server-Side Online / All-in-One Video Downloaders (Bypass DNS/Hosts by fetching remotely!)
+    "cobalt.tools", "savefrom.net", "sfrom.net", "ssyoutube.com", "ssyoutube.online",
+    "9xbuddy.org", "9xbuddy.com", "9xbuddy.in", "9xbuddy.xyz",
+    "tubeoffline.com", "pastedownload.com", "savethevideo.com", "savethevideo.net",
+    "keepvid.pro", "keepvid.ch", "keepvid.works", "keepvid.to", "keepvid.site",
+    "clipconverter.cc", "fetchfile.net", "distillvideo.com",
+    "allinonedownloader.com", "allinonedownloader.in", "oneforalldownloader.com",
+    "download4.cc", "onlinevideoconverter.pro", "onlinevideoconverter.com",
+    "loader.to", "ddownr.com", "tubeninja.net", "offliberty.com", "catchvideo.net",
+    "qdownloader.cc", "qdownloader.io", "givefastlink.com", "videofk.com",
+    "downvideo.net", "viddownloader.com", "videodownloaderpro.net",
+    "allvideodownloader.cc", "freevideodownloader.net", "vidsave.net",
+    "savetube.me", "savetube.io", "getvideo.org", "deturl.com", "clipzag.com",
+    "dirpy.com", "dreambuster.com",
+    "y2mate.com", "y2mate.is", "y2mate.nu", "y2mate.lol", "y2meta.com", "y2meta.app",
+    "yt1s.com", "yt1s.ltd", "yt1s.de", "10downloader.com", "fdownloader.net",
+    "x2download.app", "x2download.com", "snapsave.app", "snapsave.io", "snapinsta.app",
+    "ssstik.io", "vidinsta.app", "rapidsave.com", "redv.co", "getfvid.com",
+    "bitdownloader.io", "converto.io", "flvto.biz", "2conv.com", "ytmp3.cc",
+    "ytmp3.nu", "tomp3.cc", "notube.lol", "notube.net", "genyoutube.net",
+    "genyoutube.online", "pwnyoutube.com", "addyoutube.com", "mp3juices.cc",
+    "locoloader.com", "steptodown.com", "fastfrom.com", "videograbber.net",
+    "tubegrabber.com", "saveporn.net", "pornhubdownloader.io", "xvideosdownloader.net",
+    "fdown.net", "snaptik.app", "tikmate.online", "twittervideodownloader.com",
+    "ssstwitter.com", "redditsave.com", "twitsave.com", "keepdownloading.com",
+    "video-saver.net", "downloadvideo.io", "instavideosave.net", "savenow.to",
+    "cnvmp3.com", "ezmp3.cc", "youdownload.net", "savevid.net", "getloady.com",
+    "saveas.co", "vdownloader.com", "video-downloader-online.com",
+    "online-video-downloader.com", "free-video-downloader.com", "downloader.tube",
+    "videodownloader.tube", "hdvideodownloader.com", "anyvideodownloader.com",
+    "smallseotools.com/video-downloader", "smallseotools.com/online-video-downloader",
+    "publer.io/tools/media-downloader"
+)
+
+$AllPatternsToBlock = $AdultPatterns + $MusicAndVpnPatterns + $TorrentAndPiracyPatterns + $UnauthorizedBrowserPatterns + $UnfilteredSearchPatterns + $OnlineVideoDownloaderPatterns
 
 $Targets = @(
     "HKLM:\SOFTWARE\Policies\Microsoft\Edge",
@@ -105,45 +141,49 @@ $Targets = @(
 foreach ($target in $Targets) {
     $browserName = Split-Path $target -Leaf
     Write-Host "[*] Processing $browserName URLBlocklist..." -ForegroundColor Cyan
-    
+
     $blockListPath = Join-Path $target "URLBlocklist"
     if (-not (Test-Path $blockListPath)) {
         New-Item -Path $blockListPath -Force | Out-Null
     }
 
-    # Collect existing patterns
+    # Collect existing VALID patterns (purge any legacy invalid *domain* or *.tld patterns!)
     $existingProps = Get-ItemProperty -Path $blockListPath -ErrorAction SilentlyContinue
-    $existingValues = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    $maxIndex = 0
+    $mergedList = New-Object System.Collections.Generic.List[string]
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
     if ($existingProps) {
         foreach ($prop in $existingProps.PSObject.Properties) {
-            if ($prop.Name -match '^\d+$') {
-                $idx = [int]$prop.Name
-                if ($idx -gt $maxIndex) { $maxIndex = $idx }
-                if ($prop.Value) {
-                    [void]$existingValues.Add($prop.Value.ToString().Trim())
-                }
+            if ($prop.Name -match '^\d+$' -and $prop.Value) {
+                $val = $prop.Value.ToString().Trim()
+                # Skip legacy invalid Chromium wildcards (*foo*, *.xxx) and bare mozilla.org
+                if ($val -match '\*' -or $val -eq 'mozilla.org') { continue }
+                if ($seen.Add($val)) { [void]$mergedList.Add($val) }
             }
         }
     }
 
-    # Add missing adult, VPN, and music patterns
     $addedCount = 0
     foreach ($pattern in $AllPatternsToBlock) {
         $p = $pattern.Trim()
-        if (-not $existingValues.Contains($p)) {
-            $maxIndex++
-            New-ItemProperty -Path $blockListPath -Name "$maxIndex" -Value $p -PropertyType String -Force | Out-Null
-            [void]$existingValues.Add($p)
+        if ($seen.Add($p)) {
+            [void]$mergedList.Add($p)
             $addedCount++
         }
     }
 
-    Write-Host " [+] $browserName`: Added $addedCount new wildcard patterns (Total items: $maxIndex)" -ForegroundColor Green
+    # Rewrite clean, contiguous 1..N registry entries with 100% valid Chromium syntax
+    Remove-Item -Path $blockListPath -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -Path $blockListPath -Force | Out-Null
+    for ($i = 0; $i -lt $mergedList.Count; $i++) {
+        $num = $i + 1
+        New-ItemProperty -Path $blockListPath -Name "$num" -Value $mergedList[$i] -PropertyType String -Force | Out-Null
+    }
+
+    Write-Host " [+] $browserName`: Wrote $($mergedList.Count) valid URLBlocklist rules (+$addedCount new, 0 invalid wildcards)" -ForegroundColor Green
 }
 
-# Apply Chrome, Edge & Brave Core Security Policies (CleanBrowsing Adult DoH, SafeSearch, No Proxy/VPN Extensions)
+# Apply Chrome, Edge & Brave Core Security Policies (CleanBrowsing Adult DoH, SafeSearch, No VPN Extensions, Edge Sidebar Off)
 Write-Host "[*] Hardening Chrome, Edge & Brave Enterprise Policies..." -ForegroundColor Cyan
 $extSettingsJson = '{"*":{"blocked_permissions":["proxy","vpnProvider"]}}'
 $dohTemplate = "https://doh.cleanbrowsing.org/doh/adult-filter/"
@@ -168,6 +208,9 @@ foreach ($policyPath in $Targets) {
         New-ItemProperty -Path $policyPath -Name "InPrivateModeAvailability" -Value 1 -PropertyType DWord -Force | Out-Null
         New-ItemProperty -Path $policyPath -Name "ForceBingSafeSearch" -Value 2 -PropertyType DWord -Force | Out-Null
         New-ItemProperty -Path $policyPath -Name "SmartScreenEnabled" -Value 1 -PropertyType DWord -Force | Out-Null
+        New-ItemProperty -Path $policyPath -Name "HubsSidebarEnabled" -Value 0 -PropertyType DWord -Force | Out-Null
+        New-ItemProperty -Path $policyPath -Name "SearchbarAllowed" -Value 0 -PropertyType DWord -Force | Out-Null
+        New-ItemProperty -Path $policyPath -Name "EdgeShoppingAssistantEnabled" -Value 0 -PropertyType DWord -Force | Out-Null
     } else {
         New-ItemProperty -Path $policyPath -Name "IncognitoModeAvailability" -Value 1 -PropertyType DWord -Force | Out-Null
     }
@@ -179,4 +222,4 @@ foreach ($policyPath in $Targets) {
     }
 }
 
-Write-Host "[+] Chrome, Edge & Brave Hardening Complete: CleanBrowsing Adult DoH + SafeSearch + No VPN Extensions + URLBlocklist enforced." -ForegroundColor Green
+Write-Host "[+] Chrome, Edge & Brave Hardening v3 Complete: Valid URLBlocklist + Yahoo/Bing/Downloader Blocks + Edge Sidebar Off." -ForegroundColor Green

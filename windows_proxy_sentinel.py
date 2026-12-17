@@ -1,22 +1,29 @@
 """
 ==============================================================================
-DPCLOCKER :: WINDOWS INTERACTIVE BROWSER TAB & ZERO-FALSE-POSITIVE SENTINEL v2
+DPCLOCKER :: WINDOWS INTERACTIVE BROWSER TAB, CLIPBOARD & ZERO-FP SENTINEL v3
 ==============================================================================
 Session-1 interactive companion to windows_system_enforcer.py (Session-0 SYSTEM).
-Fixes all historical false-positive bugs:
-  1. Strict Browser Process Matching ONLY (deleted Chrome_WidgetWin_1 catch-all
-     so Antigravity IDE, VS Code, WPS Office, Discord, Notion, Teams, etc. can
+Defense-in-Depth Architecture:
+  1. Strict Browser Process Matching ONLY (NO Chrome_WidgetWin_1 catch-all, so
+     Antigravity IDE, VS Code, WPS Office, Discord, Notion, Teams, etc. can
      NEVER be treated as browsers or receive Ctrl+W / WM_CLOSE).
-  2. Deleted blanket non-browser 'VPN' window-title taskkill (VPN clients &
-     unauthorized browsers are detected accurately via PE metadata in
-     windows_system_enforcer.classify_process).
-  3. Context-aware browser tab & URL evaluation: exempts legitimate coding,
-     geography/physics ('tidal bulges'), GitHub/MDN/StackOverflow, healthcare
-     ('Proxy Access at Sutter Health'), and addiction recovery ('NoFap',
-     'porn blocker') tabs while strictly closing adult sites, web proxies,
-     online VPNs, remote browsers, torrents, unauthorized browser downloads,
-     and actual music streaming web players.
-  4. Zero periodic PowerShell process spawning (0 CPU thrashing).
+  2. Zero-Day Clipboard Adult-URL Sanitizer (GetClipboardSequenceNumber +
+     win32clipboard): Instantly wipes copied URLs pointing to adult domains,
+     adult TLDs, or web proxies so links copied from search results can NEVER
+     be pasted into any unknown/zero-day video downloader site or download tool.
+     Automatically skips IDEs and terminals to guarantee zero dev disruption.
+  3. Zero-Day Online / All-in-One Video Downloader Tab Guard: Blocks both known
+     downloader brands (SaveFrom, Y2Mate, 9xbuddy, Cobalt, PasteDownload, etc.)
+     AND generic server-side video proxy titles ("All in One Video Downloader",
+     "Online Video Downloader", "Paste Video Link to Download").
+  4. Unfiltered Search Engine Tab Guard: Blocks Yahoo, Bing, AOL, Ask, Ecosia,
+     Dogpile, Gibiru, MetaGer, SearX, Brave Search, DuckDuckGo, Startpage,
+     Qwant, and Yandex so Google SafeSearch remains the single locked search.
+  5. Stretched-Letter Obfuscation Normalization ("hottt sexx" -> "hot sex") +
+     expanded adult search detection while strictly preserving coding, study
+     (cssprep.com.pk, cssprepforum.com, MDN, Wikipedia, Al Jazeera, BBC),
+     healthcare, and addiction-recovery (NoFap, porn blocker) tabs.
+  6. Zero periodic PowerShell process spawning (0 CPU thrashing).
 ==============================================================================
 """
 
@@ -34,6 +41,13 @@ from datetime import datetime
 from urllib.parse import urlparse
 
 import psutil
+
+try:
+    import win32clipboard
+    import win32con
+except ImportError:
+    win32clipboard = None
+    win32con = None
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
@@ -63,6 +77,7 @@ kernel32 = ctypes.windll.kernel32
 advapi32 = ctypes.windll.advapi32
 
 # Explicit 64-bit Win32 API signatures
+user32.GetClipboardSequenceNumber.restype = wintypes.DWORD
 kernel32.GetCurrentProcess.restype = wintypes.HANDLE
 kernel32.GetCurrentProcessId.restype = wintypes.DWORD
 kernel32.OpenProcess.restype = wintypes.HANDLE
@@ -165,7 +180,23 @@ MANAGED_BROWSER_EXES = {
     "msedge.exe",
 }
 
-# Safe study, developer, healthcare & addiction-recovery domains exempted from ambiguous keyword rules
+# Developer & editor EXEs whose clipboard content must NEVER be touched
+CLIPBOARD_EXEMPT_EXES = {
+    "code.exe",
+    "antigravity.exe",
+    "antigravity ide.exe",
+    "agy.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "windowsterminal.exe",
+    "cmd.exe",
+    "notepad.exe",
+    "notepad++.exe",
+    "studio64.exe",
+    "idea64.exe",
+}
+
+# Safe study, news, developer, healthcare & addiction-recovery domains exempted from ambiguous rules
 SAFE_EXEMPT_DOMAINS = (
     "github.com",
     "stackoverflow.com",
@@ -179,6 +210,14 @@ SAFE_EXEMPT_DOMAINS = (
     "sutterhealth.org",
     "wikipedia.org",
     "britannica.com",
+    "aljazeera.com",
+    "aljazeera.net",
+    "bbc.com",
+    "bbc.co.uk",
+    "dawn.com",
+    "khanacademy.org",
+    "coursera.org",
+    "scholar.google.com",
     "localhost",
     "127.0.0.1",
 )
@@ -192,23 +231,37 @@ SAFE_CONTEXT_TITLE_REGEX = re.compile(
     r"\btidal\s+(?:bulge|bulges|wave|waves|force|forces|energy|power|range|current|locking|basin|pool)\b|"
     r"\b(?:high|low|spring|neap)\s+tide\b|"
     r"\bsutter\s+health\b|\bwhat\s+is\s+a\s+web\s+browser\b|"
-    r"\b(?:html|css|javascript|react|tailwind|flutter|python|java|coding|tutorial|github|stackoverflow|mdn)\b|"
+    r"\b(?:html|css|javascript|typescript|react|tailwind|flutter|python|java|kotlin|rust|golang|"
+    r"coding|programming|tutorial|github|stackoverflow|mdn\s+web\s+docs|wikipedia|britannica|"
+    r"cssprep|css\s+prep|al\s*jazeera|bbc\s+news)\b|"
     r"#coding\b|#webdevelopment\b|#programming\b"
     r")",
     re.IGNORECASE,
 )
 
+# Explicit adult tube, cam, creator, hentai & JAV domain/brand tokens (shared by Tab + Clipboard guards)
+ADULT_BRAND_TOKENS = (
+    r"pornhub|xvideos|xhamster|xhopen|xhlink|xnxx|redtube|youporn|spankbang|tnaflix|eporner|"
+    r"hqporner|sxyprn|beeg|chaturbate|stripchat|camsoda|bongacams|livejasmin|myfreecams|"
+    r"cam4|camwhores|streamate|imlive|flirt4free|adultfriendfinder|"
+    r"onlyfans|fansly|loyalfans|manyvids|clips4sale|modelhub|"
+    r"brazzers|naughtyamerica|realitykings|bangbros|evilangel|digitalplayground|"
+    r"mofos|twistys|adulttime|sweetheartvideo|puremature|faphouse|daftsex|heavy-r|"
+    r"nhentai|hentaihaven|hanime\.tv|e-hentai|hitomi\.la|tsumino|fakku|luscious\.net|hentai2read|"
+    r"rule34|gelbooru|redgifs|erome|motherless|javhd|javlibrary|javbus|missav|jable\.tv|7mmtv|"
+    r"avgle|supjav|netflav|onejav|drtuber|thumbzilla|porn555|porn300|pornbox|porntube|"
+    r"porndoe|pornmd|pornhat|pornpics|imagefap|tube8|txxx|ixxx|vxxx|xbabe|freeomovie|"
+    r"tubegalore|sublimeporno|nudevista|xcafe|fuq\.com"
+)
+
 # Tier 1: Unconditional hard-block domains & bypass services (blocked regardless of title context)
 HARD_BLOCK_REGEX = re.compile(
-    # Explicit Adult Tube, Cam, Creator & Hentai Domains/Brands
-    r"\b(?:pornhub|xvideos|xhamster|xnxx|redtube|youporn|spankbang|tnaflix|eporner|"
-    r"hqporner|sxyprn|beeg|chaturbate|stripchat|camsoda|bongacams|livejasmin|myfreecams|"
-    r"onlyfans|fansly|brazzers|naughtyamerica|realitykings|bangbros|faphouse|nhentai|"
-    r"rule34|redgifs|erome|motherless|javhd|hanime|missav|jable\.tv|drtuber|thumbzilla|"
-    r"porntube|porndoe|pornhat|pornpics|imagefap|tube8|txxx|ixxx)\b|"
+    rf"\b(?:{ADULT_BRAND_TOKENS})\b|"
     # Explicit Adult Media Phrases
     r"\b(?:free\s+porn|sex\s+video(?:s)?|adult\s+video(?:s)?|nude\s+chat|cam\s+girls|live\s+sex|"
-    r"hot\s+sex|xxx\s+video(?:s)?|xxx\s+movie(?:s)?|indian\s+sex\s+video)\b|"
+    r"hot\s+sex|xxx\s+video(?:s)?|xxx\s+movie(?:s)?|indian\s+sex|desi\s+sex|bhabhi\s+sex|"
+    r"ass\s+fuck|anal\s+sex|oral\s+sex|lesbian\s+sex|hardcore\s+sex|hardcore\s+porn|"
+    r"blowjob|gangbang|creampie|cumshot|threesome\s+sex|naked\s+girl(?:s)?|nude\s+girl(?:s)?)\b|"
     # Explicit Web Proxy, Online VPN & Cloud/Remote Browser Bypass Platforms
     r"\b(?:onlinevpn(?:\.app|\.com)?|webvpn|freeonlinevpn|croxyproxy|croxy\.network|croxy\.org|"
     r"uproxy\.online|hidester|extremevpn|azureserv|blockaway|proxysite|proxyium|proxypal|"
@@ -236,9 +289,50 @@ HARD_BLOCK_REGEX = re.compile(
     re.IGNORECASE,
 )
 
-# Tier 2: Context-sensitive adult keywords (exempted on NoFap/recovery/github/educational pages)
+# Tier 1B: Unfiltered Alternative Search Engines (Google SafeSearch is the single locked search)
+UNFILTERED_SEARCH_TAB_REGEX = re.compile(
+    r"(?:"
+    r"\byahoo\.com\b|\byahoo\s+search(?:\s+results)?\b|\byahoo\s+(?:image|video)s?\s+search\b|"
+    r"\byahoo\s*\|\s*mail|\bsearch\.yahoo\.com\b|"
+    r"\bbing\.com\b|\bmicrosoft\s+bing\b|\bbing\s+(?:search|images|videos)\b|"
+    r"[–—|-]\s*bing(?:\s+(?:images|videos|search))?(?:\s+and\s+\d+\s+more\s+pages)?\s*[–—|-]|"
+    r"\baol\s+search\b|\bsearch\.aol\.com\b|\bask\.com\b|\becosia(?:\.org)?\s*[–—|-]|"
+    r"\bdogpile(?:\.com)?\b|\bgibiru(?:\.com)?\b|\bmetager(?:\.org)?\b|"
+    r"\bsearx(?:ng)?\b|\bduckduckgo\b|\bstartpage\s+search\b|\bqwant\s+search\b|\byandex\s+search\b"
+    r")",
+    re.IGNORECASE,
+)
+
+# Tier 1C: Zero-Day Online / All-in-One Video Downloader Websites (= Server-Side Video Proxies!)
+VIDEO_DOWNLOADER_TAB_REGEX = re.compile(
+    r"(?:"
+    # Generic Zero-Day All-in-One / Online Video Downloader Titles
+    r"\b(?:all[- ]?in[- ]?one|one[- ]?for[- ]?all)\s+(?:video|media|social|url|link)?\s*downloader\b|"
+    r"\b(?:online|free|universal|fast|hd|mp4|url|link|web|website)\s+(?:video|media)\s+downloader\b|"
+    r"\b(?:video|mp4|youtube|tiktok|instagram|facebook|twitter|reddit|adult|porn|tube|social)\s+"
+    r"downloader\s+(?:online|free|hd|mp4|without\s+watermark|from\s+any)\b|"
+    r"\bdownload\s+(?:videos?|mp4)\s+(?:from\s+any\s+(?:site|website|url|link)|online\s+free|by\s+(?:url|link))\b|"
+    r"\bpaste\s+(?:video\s+)?(?:url|link)\s+(?:to\s+)?download\b|"
+    # Known Online Video Downloader / Media Ripper Brands & Domains
+    r"\b(?:savefrom(?:\.net)?|sfrom\.net|ssyoutube|y2mate|y2meta|9xbuddy|cobalt\.tools|"
+    r"pastedownload|savethevideo|tubeoffline|keepvid|clipconverter|fetchfile|distillvideo|"
+    r"allinonedownloader|oneforalldownloader|onlinevideoconverter|download4\.cc|"
+    r"loader\.to|ddownr|tubeninja|offliberty|catchvideo|qdownloader|givefastlink|"
+    r"videofk|downvideo|viddownloader|allvideodownloader|freevideodownloader|vidsave|"
+    r"savetube|snapsave|snapinsta|ssstik|vidinsta|yt1s|10downloader|fdownloader|"
+    r"x2download|rapidsave|redv\.co|getfvid|bitdownloader|converto\.io|flvto|2conv|"
+    r"ytmp3|tomp3\.cc|notube|genyoutube|pwnyoutube|mp3juices|locoloader|steptodown|"
+    r"fastfrom|videograbber|tubegrabber|fdown\.net|snaptik|tikmate|ssstwitter|"
+    r"redditsave|twitsave|keepdownloading|saveporn|pornhubdownloader|xvideosdownloader|"
+    r"adultvideodownloader|xxxdownloader)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+# Tier 2: Context-sensitive adult terms (checked on normalized text; exempted on NoFap/recovery/study/dev pages)
 CONTEXT_ADULT_REGEX = re.compile(
-    r"\b(?:porn|porno|pornography|xxx)\b",
+    r"\b(?:porn|porno|pornography|xxx|milf|hentai|nsfw|pussy|boobs|stepmom|stepsis|"
+    r"hardcore|erotica|fap|sex\s*tape|nude\s+pic(?:s)?|nude\s+photo(?:s)?|sexy\s+video(?:s)?)\b",
     re.IGNORECASE,
 )
 
@@ -260,6 +354,45 @@ MUSIC_STREAMING_REGEX = re.compile(
     r")",
     re.IGNORECASE,
 )
+
+# Clipboard URL Sanitizer Patterns (matches ONLY URLs/domains, NEVER plain prose!)
+URL_LIKE_REGEX = re.compile(
+    r"(?:https?://\S+|www\.[a-z0-9.-]+\.[a-z]{2,}\S*|\b[a-z0-9][a-z0-9.-]{1,62}\.(?:com|net|org|tv|io|cc|me|to|in|xyz|app|pro|site|online|tube|xxx|porn|adult|sex|gg|co|la|re|su|ru)(?:/\S*)?)",
+    re.IGNORECASE,
+)
+
+CLIPBOARD_ADULT_DOMAIN_REGEX = re.compile(
+    rf"(?:^|[./:@])(?:{ADULT_BRAND_TOKENS})(?:[./:?#]|$)|"
+    r"\.(?:xxx|porn|adult|sex)(?:[/?#:\s]|$)|"
+    r"(?:^|[./:@])(?:croxyproxy|proxysite|hidester|blockaway|proxyium|kproxy|onlinevpn|browser\.lol|browserling|"
+    r"savefrom|9xbuddy|y2mate|y2meta|cobalt\.tools|pastedownload|savethevideo|tubeoffline|keepvid|"
+    r"allinonedownloader|oneforalldownloader|download4\.cc|snapsave|ssstik|yt1s|10downloader|"
+    r"saveporn|pornhubdownloader|xvideosdownloader)(?:[./:?#]|$)",
+    re.IGNORECASE,
+)
+
+CLIPBOARD_ADULT_PATH_REGEX = re.compile(
+    r"/(?:porno?|pornography|sex[-_]?videos?|xxx[-_]?videos?|adult[-_]?videos?|hentai|nsfw|milf|blowjob|creampie|gangbang)(?:[/?#_-]|$)",
+    re.IGNORECASE,
+)
+
+
+def _normalize_stretched_letters(text):
+    """
+    Collapses stretched-letter obfuscations like 'hottt sexx' -> 'hot sex',
+    'pooorrn' -> 'porn', 'xviiiideos' -> 'xvideos' without harming normal
+    English double letters ('css', 'google', 'school', 'book', 'class').
+    """
+    if not text:
+        return ""
+    s = re.sub(r"([a-zA-Z])\1{2,}", r"\1", text)
+    s = re.sub(r"\bsexx+\b", "sex", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bhott+\b", "hot", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bpornn+\b", "porn", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bmilff+\b", "milf", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bfuckk+\b", "fuck", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bnudee+\b", "nude", s, flags=re.IGNORECASE)
+    return s
 
 
 def is_browser_window(proc_name, class_name=""):
@@ -286,6 +419,35 @@ def _extract_host(url):
         return ""
 
 
+def is_blocked_clipboard_url(text):
+    """
+    Inspects clipboard text and returns the matched reason ONLY if it contains
+    a URL/domain pointing to a blocked adult site, adult TLD, web proxy, or
+    online video downloader. Returns None for plain text, code, or safe URLs.
+    """
+    if not text or not isinstance(text, str):
+        return None
+    stripped = text.strip()
+    if not stripped or len(stripped) > 4096:
+        return None
+
+    urls = URL_LIKE_REGEX.findall(stripped)
+    if not urls:
+        return None
+
+    for candidate in urls:
+        host = _extract_host(candidate)
+        if host and any(host == d or host.endswith("." + d) for d in SAFE_EXEMPT_DOMAINS):
+            continue
+        m_dom = CLIPBOARD_ADULT_DOMAIN_REGEX.search(candidate)
+        if m_dom:
+            return f"Blocked URL domain in clipboard: {m_dom.group(0).strip('./:@?# ')}"
+        m_path = CLIPBOARD_ADULT_PATH_REGEX.search(candidate)
+        if m_path:
+            return f"Blocked adult URL path in clipboard: {m_path.group(0)}"
+    return None
+
+
 def evaluate_browser_tab(title, url="", proc_name=""):
     """
     Evaluates a managed browser tab's title + optional URL with strict anti-false-positive rules.
@@ -298,34 +460,42 @@ def evaluate_browser_tab(title, url="", proc_name=""):
 
     host = _extract_host(url_str)
     combined = f"{url_str} {title_str}".strip()
+    normalized = _normalize_stretched_letters(combined)
 
-    # 1. Hard-block adult sites, proxies, online VPNs, torrents & unauthorized browser downloads
-    hard_match = HARD_BLOCK_REGEX.search(combined)
-    if hard_match:
-        # Never block explicit safe dev/study hosts solely because of a page discussing Chrome/Brave
-        if host and any(host == d or host.endswith("." + d) for d in SAFE_EXEMPT_DOMAINS):
-            # Still block if the URL host itself isn't actually safe or title is explicit porn tube
-            if not re.search(r"\b(?:pornhub|xvideos|xhamster|xnxx|redtube|youporn|spankbang|chaturbate|onlyfans|brazzers)\b", combined, re.IGNORECASE):
-                return None
-        return hard_match.group(0)
-
-    # 2. Check safe educational / coding / recovery context BEFORE ambiguous keywords
     is_safe_host = bool(host and any(host == d or host.endswith("." + d) for d in SAFE_EXEMPT_DOMAINS))
     is_safe_title = bool(SAFE_CONTEXT_TITLE_REGEX.search(title_str))
 
+    # 1. Hard-block adult sites, proxies, online VPNs, torrents & unauthorized browser downloads
+    hard_match = HARD_BLOCK_REGEX.search(combined) or HARD_BLOCK_REGEX.search(normalized)
+    if hard_match:
+        if is_safe_host:
+            # Never block explicit safe dev/study/news hosts unless explicit porn tube brand
+            if not re.search(rf"\b(?:{ADULT_BRAND_TOKENS})\b", normalized, re.IGNORECASE):
+                return None
+        return hard_match.group(0)
+
+    # 2. Unfiltered Alternative Search Engines (Yahoo, Bing, AOL, Ask, Ecosia, etc.)
+    search_match = UNFILTERED_SEARCH_TAB_REGEX.search(combined)
+    if search_match and not is_safe_host:
+        return search_match.group(0)
+
+    # 3. Check safe educational / coding / news / recovery context BEFORE downloader & ambiguous keywords
     if is_safe_host or is_safe_title:
-        # Even on YouTube coding tutorials, never block 'Spotify Glass Sidebar UI' or 'tidal bulges'
-        # Still block actual music.youtube.com domain if navigated directly
         if host == "music.youtube.com":
             return "music.youtube.com"
         return None
 
-    # 3. Context-sensitive explicit adult terms ('porn', 'porno', 'pornography', 'xxx')
-    adult_match = CONTEXT_ADULT_REGEX.search(combined)
+    # 4. Zero-Day Online / All-in-One Video Downloader Websites (= Server-Side Video Proxies)
+    dl_match = VIDEO_DOWNLOADER_TAB_REGEX.search(combined)
+    if dl_match:
+        return dl_match.group(0)
+
+    # 5. Context-sensitive explicit adult terms (on stretched-letter normalized text)
+    adult_match = CONTEXT_ADULT_REGEX.search(combined) or CONTEXT_ADULT_REGEX.search(normalized)
     if adult_match:
         return adult_match.group(0)
 
-    # 4. Precision music streaming platform match (exempting standard YouTube non-music pages)
+    # 6. Precision music streaming platform match (exempting standard YouTube non-music pages)
     music_match = MUSIC_STREAMING_REGEX.search(combined)
     if music_match:
         return music_match.group(0)
@@ -495,6 +665,66 @@ def log_incident(trigger, title, proc_name, action="CLOSED_BROWSER_TAB"):
         pass
 
 
+def clipboard_adult_url_guard():
+    """
+    Zero-CPU clipboard watcher (polls GetClipboardSequenceNumber).
+    Wipes blocked adult/proxy/video-downloader URLs copied outside of IDEs/terminals
+    so copied adult links can NEVER be pasted into zero-day online downloaders.
+    """
+    if not win32clipboard or not win32con:
+        return
+    last_seq = user32.GetClipboardSequenceNumber()
+    while True:
+        if is_stop_signaled():
+            break
+        try:
+            seq = user32.GetClipboardSequenceNumber()
+            if seq != last_seq:
+                last_seq = seq
+                _, _, fg_proc, _, _ = get_active_window()
+                if fg_proc in CLIPBOARD_EXEMPT_EXES:
+                    time.sleep(0.15)
+                    continue
+
+                clip_text = None
+                opened = False
+                try:
+                    win32clipboard.OpenClipboard()
+                    opened = True
+                    if win32clipboard.IsClipboardFormatAvailable(win32con.CF_UNICODETEXT):
+                        clip_text = win32clipboard.GetClipboardData(win32con.CF_UNICODETEXT)
+                except Exception:
+                    clip_text = None
+                finally:
+                    if opened:
+                        try:
+                            win32clipboard.CloseClipboard()
+                        except Exception:
+                            pass
+
+                if clip_text:
+                    reason = is_blocked_clipboard_url(clip_text)
+                    if reason:
+                        opened2 = False
+                        try:
+                            win32clipboard.OpenClipboard()
+                            opened2 = True
+                            win32clipboard.EmptyClipboard()
+                            last_seq = user32.GetClipboardSequenceNumber()
+                        except Exception:
+                            pass
+                        finally:
+                            if opened2:
+                                try:
+                                    win32clipboard.CloseClipboard()
+                                except Exception:
+                                    pass
+                        log_incident(reason, clip_text[:160], fg_proc or "clipboard", "CLIPBOARD_ADULT_URL_WIPED")
+        except Exception:
+            pass
+        time.sleep(0.15)
+
+
 def background_process_guard():
     """
     Lightweight in-process PE-verified scanner (ZERO PowerShell spawning!).
@@ -531,6 +761,7 @@ def main():
         pass
 
     threading.Thread(target=background_process_guard, daemon=True).start()
+    threading.Thread(target=clipboard_adult_url_guard, daemon=True).start()
     threading.Thread(
         target=monitor_peer,
         args=("Watchdog", WATCHDOG_SCRIPT, WATCHDOG_PID_FILE, WATCHDOG_MUTEX_NAME),
