@@ -36,15 +36,16 @@ Write-Host "$C_HDR==============================================================
 # ------------------------------------------------------------------------------
 # 1. APPLY CLEANBROWSING ADULT FILTER DNS (IPv4 + CONDITIONAL IPv6)
 # ------------------------------------------------------------------------------
-# CleanBrowsing Adult Filter:
-#   IPv4: 185.228.168.10, 185.228.169.10 (Official Adult Filter primary + secondary)
+# CleanBrowsing Adult Filter Primary + OpenDNS FamilyShield Secondary:
+#   IPv4: 185.228.168.10 (CleanBrowsing Adult Asia PoP), 208.67.222.123 (OpenDNS FamilyShield fast PoP)
+#         (Avoids 185.228.169.10 distant EU PoP which caused timeouts on MDN/Wikipedia/BBC)
 #   IPv6: 2a0d:2a00:1::1, 2a0d:2a00:2::1 (Applied ONLY if adapter has a ::/0 IPv6 route;
 #         cleared to DHCP on IPv4-only networks to eliminate 6-7s DNS timeouts on good sites!)
 #   - Forces Google SafeSearch (216.239.38.120)
-#   - Blocks adult domains (pornhub/xvideos/xhamster -> NXDOMAIN)
+#   - Blocks adult domains (pornhub/xvideos/xhamster -> NXDOMAIN / block page)
 #   - Preserves standard YouTube (no forced Restricted Mode)
-#   - Preserves study & news sites (cssprep.com.pk, cssprepforum.com, developer.mozilla.org, etc.)
-Write-Host "$C_SEC[1/7] Configuring CleanBrowsing Adult Filter DNS (IPv4 + Conditional IPv6)...$R"
+#   - Preserves study & news sites (cssprep.com.pk, cssprepforum.com, developer.mozilla.org, en.wikipedia.org, bbc.com)
+Write-Host "$C_SEC[1/7] Configuring CleanBrowsing Adult + OpenDNS FamilyShield DNS (IPv4 + Conditional IPv6)...$R"
 try {
     $adapters = Get-NetAdapter | Where-Object {
         $_.Status -eq "Up" -or $_.Name -match '^(Wi-Fi|Ethernet)$'
@@ -52,16 +53,16 @@ try {
     foreach ($adapter in $adapters) {
         try {
             netsh interface ipv4 set dns name="$($adapter.Name)" static 185.228.168.10 primary validate=no | Out-Null
-            netsh interface ipv4 add dns name="$($adapter.Name)" 185.228.169.10 index=2 validate=no | Out-Null
+            netsh interface ipv4 add dns name="$($adapter.Name)" 208.67.222.123 index=2 validate=no | Out-Null
 
             $hasIpv6Route = [bool](Get-NetRoute -InterfaceAlias $adapter.Name -AddressFamily IPv6 -DestinationPrefix "::/0" -ErrorAction SilentlyContinue)
             if ($hasIpv6Route) {
                 netsh interface ipv6 set dns name="$($adapter.Name)" static 2a0d:2a00:1::1 primary validate=no | Out-Null
                 netsh interface ipv6 add dns name="$($adapter.Name)" 2a0d:2a00:2::1 index=2 validate=no | Out-Null
-                Write-Host "  $C_OK[+] Locked IPv4 (185.228.168.10 / 185.228.169.10) & IPv6 (2a0d:2a00:1::1) on: $($adapter.Name)$R"
+                Write-Host "  $C_OK[+] Locked IPv4 (185.228.168.10 / 208.67.222.123) & IPv6 (2a0d:2a00:1::1) on: $($adapter.Name)$R"
             } else {
                 netsh interface ipv6 set dns name="$($adapter.Name)" dhcp | Out-Null
-                Write-Host "  $C_OK[+] Locked IPv4 (185.228.168.10 / 185.228.169.10) & cleared dead IPv6 DNS (IPv4-only network) on: $($adapter.Name)$R"
+                Write-Host "  $C_OK[+] Locked IPv4 (185.228.168.10 / 208.67.222.123) & cleared dead IPv6 DNS (IPv4-only network) on: $($adapter.Name)$R"
             }
         } catch {
             Write-Host "  $C_WARN[!] Adapter $($adapter.Name) notice: $($_.Exception.Message)$R"

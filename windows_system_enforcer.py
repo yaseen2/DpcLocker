@@ -49,7 +49,7 @@ ENFORCER_MUTEX_NAME = "Global\\DpcLockerSystemEnforcerMutex_v2"
 IFEO_ROOT = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options"
 IFEO_STUB = r"C:\Windows\System32\systray.exe"
 CLEANBROWSING_DOH = "https://doh.cleanbrowsing.org/doh/adult-filter/"
-CLEANBROWSING_IPV4 = ("185.228.168.10", "185.228.169.10")
+CLEANBROWSING_IPV4 = ("185.228.168.10", "208.67.222.123")
 CLEANBROWSING_IPV6 = ("2a0d:2a00:1::1", "2a0d:2a00:2::1")
 GOOGLE_SAFESEARCH_URL = "https://www.google.com/search?q={searchTerms}&safe=active&ssui=on"
 EXT_SETTINGS_JSON = '{"*":{"blocked_permissions":["proxy","vpnProvider"]}}'
