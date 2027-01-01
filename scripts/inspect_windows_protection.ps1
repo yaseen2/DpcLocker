@@ -21,12 +21,12 @@ foreach ($item in @(
     $vals = if ($bl) { @($bl.PSObject.Properties | Where-Object { $_.Name -match '^\d+$' } | ForEach-Object { $_.Value.ToString() }) } else { @() }
     $invalidCount = @($vals | Where-Object { $_ -match '\*' }).Count
     $incOk = ($p.($item.Inc) -eq 1)
-    $dohOk = ($p.DnsOverHttpsMode -eq "secure" -and $p.DnsOverHttpsTemplates -like "*cleanbrowsing*")
+    $dohOk = ($p.DnsOverHttpsMode -eq "automatic" -and $p.DnsOverHttpsTemplates -like "*opendns*")
     $extOk = ($p.ExtensionSettings -like "*vpnProvider*")
     $extra = ""
     if ($item.IsEdge) { $extra = " | SidebarOff=$($p.HubsSidebarEnabled -eq 0) | SearchbarOff=$($p.SearchbarAllowed -eq 0)" }
     if ($item.IsBrave) { $extra = " | TorOff=$($p.TorDisabled -eq 1) | VPNOff=$($p.BraveVPNDisabled -eq 1)" }
-    Write-Host "   $($item.Name.PadRight(16)) : IncognitoOff=$incOk | CleanBrowsingDoH=$dohOk | BlockVPNExt=$extOk | GuestOff=$($p.BrowserGuestModeEnabled -eq 0) | URLBlocklist=$($vals.Count) (InvalidWildcards=$invalidCount)$extra"
+    Write-Host "   $($item.Name.PadRight(16)) : IncognitoOff=$incOk | DoHAutoFailover=$dohOk | BlockVPNExt=$extOk | GuestOff=$($p.BrowserGuestModeEnabled -eq 0) | URLBlocklist=$($vals.Count) (InvalidWildcards=$invalidCount)$extra"
 }
 
 Write-Host "`n $C_SEC[2. KERNEL IFEO UNAUTHORIZED BROWSER BLOCKS]$R"
@@ -43,7 +43,7 @@ foreach ($a in (Get-NetAdapter | Where-Object { $_.Status -eq "Up" })) {
     $has6 = [bool](Get-NetRoute -InterfaceAlias $a.Name -AddressFamily IPv6 -DestinationPrefix "::/0" -ErrorAction SilentlyContinue)
     Write-Host "   $($a.Name) IPv4: $dns4 | IPv6: $(if ($dns6) { $dns6 } else { '(none - IPv4-only, zero stall)' }) | HasIPv6Route=$has6"
 }
-foreach ($hostTest in @("cssprep.com.pk","cssprepforum.com","developer.mozilla.org","en.wikipedia.org","www.google.com","yahoo.com","search.yahoo.com","bing.com","savefrom.net","9xbuddy.org","cobalt.tools","brave.com","pornhub.com")) {
+foreach ($hostTest in @("notebooklm.google.com","notebook.google.com","cssprep.com.pk","cssprepforum.com","developer.mozilla.org","en.wikipedia.org","www.google.com","yahoo.com","search.yahoo.com","bing.com","savefrom.net","9xbuddy.org","cobalt.tools","brave.com","onlyfans.com","pornhub.com")) {
     $res = (Resolve-DnsName $hostTest -Type A -ErrorAction SilentlyContinue | Where-Object { $_.Type -eq 'A' } | Select-Object -ExpandProperty IPAddress) -join ", "
     if (-not $res) { $res = "NXDOMAIN (Blocked)" }
     Write-Host "   Resolve $($hostTest.PadRight(22)) -> $res"

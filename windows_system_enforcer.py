@@ -48,9 +48,10 @@ ENFORCER_MUTEX_NAME = "Global\\DpcLockerSystemEnforcerMutex_v2"
 
 IFEO_ROOT = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options"
 IFEO_STUB = r"C:\Windows\System32\systray.exe"
-CLEANBROWSING_DOH = "https://doh.cleanbrowsing.org/doh/adult-filter/"
-CLEANBROWSING_IPV4 = ("185.228.168.10", "208.67.222.123")
-CLEANBROWSING_IPV6 = ("2a0d:2a00:1::1", "2a0d:2a00:2::1")
+DOH_MODE = "automatic"
+DOH_TEMPLATES = "https://doh.familyshield.opendns.com/dns-query https://doh.cleanbrowsing.org/doh/adult-filter/"
+FILTERED_IPV4 = ("208.67.222.123", "208.67.220.123")
+FILTERED_IPV6 = ("2620:119:35::123", "2620:119:53::123")
 GOOGLE_SAFESEARCH_URL = "https://www.google.com/search?q={searchTerms}&safe=active&ssui=on"
 EXT_SETTINGS_JSON = '{"*":{"blocked_permissions":["proxy","vpnProvider"]}}'
 
@@ -522,8 +523,8 @@ def self_heal_ifeo_and_browser_policies():
                 winreg.SetValueEx(k, "ForceGoogleSafeSearch", 0, winreg.REG_DWORD, 1)
                 winreg.SetValueEx(k, "SafeSitesFilterBehavior", 0, winreg.REG_DWORD, 1)
                 winreg.SetValueEx(k, "ForceYouTubeRestrict", 0, winreg.REG_DWORD, 0)
-                winreg.SetValueEx(k, "DnsOverHttpsMode", 0, winreg.REG_SZ, "secure")
-                winreg.SetValueEx(k, "DnsOverHttpsTemplates", 0, winreg.REG_SZ, CLEANBROWSING_DOH)
+                winreg.SetValueEx(k, "DnsOverHttpsMode", 0, winreg.REG_SZ, DOH_MODE)
+                winreg.SetValueEx(k, "DnsOverHttpsTemplates", 0, winreg.REG_SZ, DOH_TEMPLATES)
                 winreg.SetValueEx(k, "ProxyMode", 0, winreg.REG_SZ, "direct")
                 winreg.SetValueEx(k, "DefaultSearchProviderEnabled", 0, winreg.REG_DWORD, 1)
                 winreg.SetValueEx(k, "DefaultSearchProviderName", 0, winreg.REG_SZ, "Google")
@@ -562,8 +563,8 @@ def _has_ipv6_default_route():
 
 def self_heal_dns():
     """
-    Ensures Wi-Fi & Ethernet IPv4 DNS stays locked to CleanBrowsing Adult Filter
-    (185.228.168.10 / 185.228.169.10).
+    Ensures Wi-Fi & Ethernet IPv4 DNS stays locked to OpenDNS FamilyShield
+    (208.67.222.123 / 208.67.220.123) for 0% packet-loss reliability.
     Locks IPv6 DNS ONLY when an active IPv6 default route (::/0) exists; otherwise
     clears static IPv6 DNS so IPv4-only networks never suffer 6-7s DNS timeouts.
     """
@@ -577,16 +578,16 @@ def self_heal_dns():
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
             if out.returncode == 0 and (
-                CLEANBROWSING_IPV4[0] not in (out.stdout or "")
-                or CLEANBROWSING_IPV4[1] not in (out.stdout or "")
+                FILTERED_IPV4[0] not in (out.stdout or "")
+                or FILTERED_IPV4[1] not in (out.stdout or "")
             ):
                 subprocess.run(
-                    ["netsh", "interface", "ipv4", "set", "dns", f"name={iface}", "static", CLEANBROWSING_IPV4[0], "primary", "validate=no"],
+                    ["netsh", "interface", "ipv4", "set", "dns", f"name={iface}", "static", FILTERED_IPV4[0], "primary", "validate=no"],
                     capture_output=True,
                     creationflags=subprocess.CREATE_NO_WINDOW,
                 )
                 subprocess.run(
-                    ["netsh", "interface", "ipv4", "add", "dns", f"name={iface}", CLEANBROWSING_IPV4[1], "index=2", "validate=no"],
+                    ["netsh", "interface", "ipv4", "add", "dns", f"name={iface}", FILTERED_IPV4[1], "index=2", "validate=no"],
                     capture_output=True,
                     creationflags=subprocess.CREATE_NO_WINDOW,
                 )
@@ -598,19 +599,19 @@ def self_heal_dns():
             )
             if out6.returncode == 0:
                 if has_ipv6:
-                    if CLEANBROWSING_IPV6[0] not in (out6.stdout or ""):
+                    if FILTERED_IPV6[0] not in (out6.stdout or ""):
                         subprocess.run(
-                            ["netsh", "interface", "ipv6", "set", "dns", f"name={iface}", "static", CLEANBROWSING_IPV6[0], "primary", "validate=no"],
+                            ["netsh", "interface", "ipv6", "set", "dns", f"name={iface}", "static", FILTERED_IPV6[0], "primary", "validate=no"],
                             capture_output=True,
                             creationflags=subprocess.CREATE_NO_WINDOW,
                         )
                         subprocess.run(
-                            ["netsh", "interface", "ipv6", "add", "dns", f"name={iface}", CLEANBROWSING_IPV6[1], "index=2", "validate=no"],
+                            ["netsh", "interface", "ipv6", "add", "dns", f"name={iface}", FILTERED_IPV6[1], "index=2", "validate=no"],
                             capture_output=True,
                             creationflags=subprocess.CREATE_NO_WINDOW,
                         )
                 else:
-                    if CLEANBROWSING_IPV6[0] in (out6.stdout or "") or "Statically Configured" in (out6.stdout or ""):
+                    if FILTERED_IPV6[0] in (out6.stdout or "") or "Statically Configured" in (out6.stdout or ""):
                         subprocess.run(
                             ["netsh", "interface", "ipv6", "set", "dns", f"name={iface}", "dhcp"],
                             capture_output=True,

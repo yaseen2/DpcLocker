@@ -183,10 +183,10 @@ foreach ($target in $Targets) {
     Write-Host " [+] $browserName`: Wrote $($mergedList.Count) valid URLBlocklist rules (+$addedCount new, 0 invalid wildcards)" -ForegroundColor Green
 }
 
-# Apply Chrome, Edge & Brave Core Security Policies (CleanBrowsing Adult DoH, SafeSearch, No VPN Extensions, Edge Sidebar Off)
+# Apply Chrome, Edge & Brave Core Security Policies (OpenDNS FamilyShield DoH Auto-Failover, SafeSearch, No VPN Extensions, Edge Sidebar Off)
 Write-Host "[*] Hardening Chrome, Edge & Brave Enterprise Policies..." -ForegroundColor Cyan
 $extSettingsJson = '{"*":{"blocked_permissions":["proxy","vpnProvider"]}}'
-$dohTemplate = "https://doh.cleanbrowsing.org/doh/adult-filter/"
+$dohTemplate = "https://doh.familyshield.opendns.com/dns-query https://doh.cleanbrowsing.org/doh/adult-filter/"
 $googleSafeSearchUrl = "https://www.google.com/search?q={searchTerms}&safe=active&ssui=on"
 
 foreach ($policyPath in $Targets) {
@@ -196,7 +196,7 @@ foreach ($policyPath in $Targets) {
     New-ItemProperty -Path $policyPath -Name "ForceYouTubeRestrict" -Value 0 -PropertyType DWord -Force | Out-Null
     New-ItemProperty -Path $policyPath -Name "BrowserGuestModeEnabled" -Value 0 -PropertyType DWord -Force | Out-Null
     New-ItemProperty -Path $policyPath -Name "BrowserAddPersonEnabled" -Value 0 -PropertyType DWord -Force | Out-Null
-    New-ItemProperty -Path $policyPath -Name "DnsOverHttpsMode" -Value "secure" -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $policyPath -Name "DnsOverHttpsMode" -Value "automatic" -PropertyType String -Force | Out-Null
     New-ItemProperty -Path $policyPath -Name "DnsOverHttpsTemplates" -Value $dohTemplate -PropertyType String -Force | Out-Null
     New-ItemProperty -Path $policyPath -Name "ProxyMode" -Value "direct" -PropertyType String -Force | Out-Null
     New-ItemProperty -Path $policyPath -Name "DefaultSearchProviderEnabled" -Value 1 -PropertyType DWord -Force | Out-Null
