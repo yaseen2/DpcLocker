@@ -20,13 +20,15 @@ foreach ($item in @(
     $bl = Get-ItemProperty -Path "$($item.Path)\URLBlocklist" -ErrorAction SilentlyContinue
     $vals = if ($bl) { @($bl.PSObject.Properties | Where-Object { $_.Name -match '^\d+$' } | ForEach-Object { $_.Value.ToString() }) } else { @() }
     $invalidCount = @($vals | Where-Object { $_ -match '\*' }).Count
+    $al = Get-ItemProperty -Path "$($item.Path)\URLAllowlist" -ErrorAction SilentlyContinue
+    $alCount = if ($al) { @($al.PSObject.Properties | Where-Object { $_.Name -match '^\d+$' }).Count } else { 0 }
     $incOk = ($p.($item.Inc) -eq 1)
-    $dohOk = ($p.DnsOverHttpsMode -eq "automatic" -and $p.DnsOverHttpsTemplates -like "*opendns*")
+    $dohOk = ($p.DnsOverHttpsMode -eq "automatic" -and $p.DnsOverHttpsTemplates -eq "https://doh.familyshield.opendns.com/dns-query")
     $extOk = ($p.ExtensionSettings -like "*vpnProvider*")
     $extra = ""
     if ($item.IsEdge) { $extra = " | SidebarOff=$($p.HubsSidebarEnabled -eq 0) | SearchbarOff=$($p.SearchbarAllowed -eq 0)" }
     if ($item.IsBrave) { $extra = " | TorOff=$($p.TorDisabled -eq 1) | VPNOff=$($p.BraveVPNDisabled -eq 1)" }
-    Write-Host "   $($item.Name.PadRight(16)) : IncognitoOff=$incOk | DoHAutoFailover=$dohOk | BlockVPNExt=$extOk | GuestOff=$($p.BrowserGuestModeEnabled -eq 0) | URLBlocklist=$($vals.Count) (InvalidWildcards=$invalidCount)$extra"
+    Write-Host "   $($item.Name.PadRight(16)) : IncognitoOff=$incOk | DoHClean=$dohOk | BlockVPNExt=$extOk | GuestOff=$($p.BrowserGuestModeEnabled -eq 0) | URLBlocklist=$($vals.Count) (Invalid=$invalidCount) | URLAllowlist=$alCount$extra"
 }
 
 Write-Host "`n $C_SEC[2. KERNEL IFEO UNAUTHORIZED BROWSER BLOCKS]$R"

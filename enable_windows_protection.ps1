@@ -682,6 +682,26 @@ $blockedDomains = @(
 # Block ONLY extensions requesting 'proxy' or 'vpnProvider' permissions — ALL good extensions remain usable!
 $extSettingsJson = '{"*":{"blocked_permissions":["proxy","vpnProvider"]}}'
 
+# Explicit trusted allowlist so SafeSitesFilterBehavior=1 never falsely blocks/stalls payment gateways or study sites
+$trustedAllowlistDomains = @(
+    "gopayfast.com",
+    "premierpayfast.com",
+    "payfast.io",
+    "payfast.co.za",
+    "apps.net.pk",
+    "getsafepay.com",
+    "getsafepay.pk",
+    "safepay.pk",
+    "safepay-docs.netlify.app",
+    "safepay.helpscoutdocs.com",
+    "cssprep.com.pk",
+    "cssprepforum.com",
+    "notebooklm.google.com",
+    "notebook.google.com",
+    "developer.mozilla.org",
+    "jawabcheck.com"
+)
+
 foreach ($b in $browserConfigs) {
     foreach ($rootKey in $b.Roots) {
         try {
@@ -693,7 +713,7 @@ foreach ($b in $browserConfigs) {
             Set-ItemProperty -Path $rootKey -Name "SafeSitesFilterBehavior" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
             Set-ItemProperty -Path $rootKey -Name "ForceYouTubeRestrict" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
             Set-ItemProperty -Path $rootKey -Name "DnsOverHttpsMode" -Value "automatic" -Type String -Force -ErrorAction SilentlyContinue
-            Set-ItemProperty -Path $rootKey -Name "DnsOverHttpsTemplates" -Value "https://doh.familyshield.opendns.com/dns-query https://doh.cleanbrowsing.org/doh/adult-filter/" -Type String -Force -ErrorAction SilentlyContinue
+            Set-ItemProperty -Path $rootKey -Name "DnsOverHttpsTemplates" -Value "https://doh.familyshield.opendns.com/dns-query" -Type String -Force -ErrorAction SilentlyContinue
             Set-ItemProperty -Path $rootKey -Name "ProxyMode" -Value "direct" -Type String -Force -ErrorAction SilentlyContinue
             Set-ItemProperty -Path $rootKey -Name "DefaultSearchProviderEnabled" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
             Set-ItemProperty -Path $rootKey -Name "DefaultSearchProviderName" -Value "Google" -Type String -Force -ErrorAction SilentlyContinue
@@ -718,9 +738,14 @@ foreach ($b in $browserConfigs) {
             if (Test-Path $extBlockKey) { Remove-Item -Path $extBlockKey -Recurse -Force -ErrorAction SilentlyContinue }
             Remove-ItemProperty -Path $rootKey -Name "BlockExternalExtensions" -Force -ErrorAction SilentlyContinue
 
-            # Purge conflicting URLAllowlist
+            # Write targeted URLAllowlist for trusted payment gateways & study/AI sites (exempts them from SafeSitesFilterBehavior false blocks)
             $urlAllowKey = "$rootKey\URLAllowlist"
             if (Test-Path $urlAllowKey) { Remove-Item -Path $urlAllowKey -Recurse -Force -ErrorAction SilentlyContinue }
+            New-Item -Path $urlAllowKey -Force -ErrorAction SilentlyContinue | Out-Null
+            for ($i = 0; $i -lt $trustedAllowlistDomains.Count; $i++) {
+                $num = $i + 1
+                Set-ItemProperty -Path $urlAllowKey -Name "$num" -Value $trustedAllowlistDomains[$i] -Type String -Force -ErrorAction SilentlyContinue
+            }
 
             # Write base URLBlocklist
             $urlBlockKey = "$rootKey\URLBlocklist"

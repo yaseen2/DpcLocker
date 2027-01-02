@@ -186,8 +186,14 @@ foreach ($target in $Targets) {
 # Apply Chrome, Edge & Brave Core Security Policies (OpenDNS FamilyShield DoH Auto-Failover, SafeSearch, No VPN Extensions, Edge Sidebar Off)
 Write-Host "[*] Hardening Chrome, Edge & Brave Enterprise Policies..." -ForegroundColor Cyan
 $extSettingsJson = '{"*":{"blocked_permissions":["proxy","vpnProvider"]}}'
-$dohTemplate = "https://doh.familyshield.opendns.com/dns-query https://doh.cleanbrowsing.org/doh/adult-filter/"
+$dohTemplate = "https://doh.familyshield.opendns.com/dns-query"
 $googleSafeSearchUrl = "https://www.google.com/search?q={searchTerms}&safe=active&ssui=on"
+$trustedAllowlistDomains = @(
+    "gopayfast.com", "premierpayfast.com", "payfast.io", "payfast.co.za", "apps.net.pk",
+    "getsafepay.com", "getsafepay.pk", "safepay.pk", "safepay-docs.netlify.app", "safepay.helpscoutdocs.com",
+    "cssprep.com.pk", "cssprepforum.com", "notebooklm.google.com", "notebook.google.com",
+    "developer.mozilla.org", "jawabcheck.com"
+)
 
 foreach ($policyPath in $Targets) {
     if (-not (Test-Path $policyPath)) { New-Item -Path $policyPath -Force | Out-Null }
@@ -203,6 +209,14 @@ foreach ($policyPath in $Targets) {
     New-ItemProperty -Path $policyPath -Name "DefaultSearchProviderName" -Value "Google" -PropertyType String -Force | Out-Null
     New-ItemProperty -Path $policyPath -Name "DefaultSearchProviderSearchURL" -Value $googleSafeSearchUrl -PropertyType String -Force | Out-Null
     New-ItemProperty -Path $policyPath -Name "ExtensionSettings" -Value $extSettingsJson -PropertyType String -Force | Out-Null
+
+    $allowListPath = Join-Path $policyPath "URLAllowlist"
+    if (Test-Path $allowListPath) { Remove-Item -Path $allowListPath -Recurse -Force -ErrorAction SilentlyContinue }
+    New-Item -Path $allowListPath -Force | Out-Null
+    for ($i = 0; $i -lt $trustedAllowlistDomains.Count; $i++) {
+        $num = $i + 1
+        New-ItemProperty -Path $allowListPath -Name "$num" -Value $trustedAllowlistDomains[$i] -PropertyType String -Force | Out-Null
+    }
 
     if ($policyPath -like "*Microsoft\Edge") {
         New-ItemProperty -Path $policyPath -Name "InPrivateModeAvailability" -Value 1 -PropertyType DWord -Force | Out-Null

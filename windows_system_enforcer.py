@@ -49,11 +49,29 @@ ENFORCER_MUTEX_NAME = "Global\\DpcLockerSystemEnforcerMutex_v2"
 IFEO_ROOT = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options"
 IFEO_STUB = r"C:\Windows\System32\systray.exe"
 DOH_MODE = "automatic"
-DOH_TEMPLATES = "https://doh.familyshield.opendns.com/dns-query https://doh.cleanbrowsing.org/doh/adult-filter/"
+DOH_TEMPLATES = "https://doh.familyshield.opendns.com/dns-query"
 FILTERED_IPV4 = ("208.67.222.123", "208.67.220.123")
 FILTERED_IPV6 = ("2620:119:35::123", "2620:119:53::123")
 GOOGLE_SAFESEARCH_URL = "https://www.google.com/search?q={searchTerms}&safe=active&ssui=on"
 EXT_SETTINGS_JSON = '{"*":{"blocked_permissions":["proxy","vpnProvider"]}}'
+TRUSTED_URL_ALLOWLIST = (
+    "gopayfast.com",
+    "premierpayfast.com",
+    "payfast.io",
+    "payfast.co.za",
+    "apps.net.pk",
+    "getsafepay.com",
+    "getsafepay.pk",
+    "safepay.pk",
+    "safepay-docs.netlify.app",
+    "safepay.helpscoutdocs.com",
+    "cssprep.com.pk",
+    "cssprepforum.com",
+    "notebooklm.google.com",
+    "notebook.google.com",
+    "developer.mozilla.org",
+    "jawabcheck.com",
+)
 
 # Exact unauthorized browser / installer executable names (lowercase)
 BLOCKED_BROWSER_EXES = {
@@ -539,6 +557,9 @@ def self_heal_ifeo_and_browser_policies():
                     winreg.SetValueEx(k, "TorDisabled", 0, winreg.REG_DWORD, 1)
                     winreg.SetValueEx(k, "BraveVPNDisabled", 0, winreg.REG_DWORD, 1)
                     winreg.SetValueEx(k, "BraveAIChatEnabled", 0, winreg.REG_DWORD, 0)
+            with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, f"{subkey}\\URLAllowlist") as ak:
+                for idx, dom in enumerate(TRUSTED_URL_ALLOWLIST, start=1):
+                    winreg.SetValueEx(ak, str(idx), 0, winreg.REG_SZ, dom)
         except Exception:
             pass
 
